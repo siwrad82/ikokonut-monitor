@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitor Ikokonut</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4fbf4; margin: 0; padding: 16px; }
+    h1 { color: #2e7d32; text-align: center; margin-bottom: 0; }
+    .status { text-align: center; font-size: 13px; color: #666; }
+    .kartu { background: white; border-radius: 8px; padding: 12px; margin: 10px 0; }
+    .besar { font-size: 22px; font-weight: bold; color: #2e7d32; }
+    .item { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #eee; }
+    .transaksi { padding: 8px 0; border-bottom: 1px solid #eee; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h1>Monitor Ikokonut</h1>
+  <p class="status" id="status">Menghubungkan...</p>
+
+  <div class="kartu">Transaksi hari ini: <span class="besar" id="jumlah">0</span></div>
+  <div class="kartu">Total penjualan hari ini: Rp <span class="besar" id="total">0</span></div>
+
+  <div class="kartu">
+    <b>Terjual per produk</b>
+    <div id="produk"></div>
+  </div>
+
+  <div class="kartu">
+    <b>Transaksi terbaru</b>
+    <div id="daftar"></div>
+  </div>
+
+  <script>
+    // Ganti dengan URL Firebase yang sama dengan di index.html kasir
+    const FIREBASE_URL = "GANTI_DENGAN_URL_FIREBASE_ANDA";
+
+    async function tampil() {
+      const res = await fetch(FIREBASE_URL + "/transaksi.json");
+      const data = (await res.json()) || {};
+      const semua = Object.values(data);
+
+      const hari = new Date().toLocaleDateString("id-ID");
+      const hariIniList = semua.filter(function (t) { return t.tanggal === hari; });
+
+      let total = 0;
+      const perProduk = {};
+      hariIniList.forEach(function (t) {
+        total = total + t.total;
+        t.items.forEach(function (item) {
+          perProduk[item.nama] = (perProduk[item.nama] || 0) + item.jumlah;
+        });
+      });
+
+      document.getElementById("jumlah").textContent = hariIniList.length;
+      document.getElementById("total").textContent = total;
+
+      let produkHtml = "";
+      Object.keys(perProduk).forEach(function (nama) {
+        produkHtml += '<div class="item"><span>' + nama + '</span><span>' + perProduk[nama] + ' porsi</span></div>';
+      });
+      document.getElementById("produk").innerHTML = produkHtml || "<p>Belum ada penjualan hari ini.</p>";
+
+      let terbaruHtml = "";
+      semua.slice().reverse().slice(0, 10).forEach(function (t) {
+        const daftarItem = t.items.map(function (i) { return i.nama + " x" + i.jumlah; }).join(", ");
+        terbaruHtml += '<div class="transaksi">' + t.tanggal + " " + t.waktu + "<br>" + daftarItem +
+          "<br><b>Rp " + t.total + "</b></div>";
+      });
+      document.getElementById("daftar").innerHTML = terbaruHtml || "<p>Belum ada transaksi.</p>";
+    }
+
+    // Mendengarkan perubahan data secara langsung dari Firebase
+    function mulaiRealtime() {
+      const sumber = new EventSource(FIREBASE_URL + "/transaksi.json");
+
+      sumber.onopen = function () {
+        document.getElementById("status").textContent = "Terhubung (real-time)";
+      };
+      sumber.onerror = function () {
+        document.getElementById("status").textContent = "Koneksi terputus, mencoba lagi...";
+      };
+      sumber.addEventListener("put", tampil);
+      sumber.addEventListener("patch", tampil);
+    }
+
+    tampil();
+    mulaiRealtime();
+  </script>
+</body>
+</html>
