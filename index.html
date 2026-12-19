@@ -13,6 +13,7 @@
     .item { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #eee; }
     .transaksi { padding: 8px 0; border-bottom: 1px solid #eee; font-size: 14px; }
   </style>
+  <script src="auth.js"></script>
 </head>
 <body>
   <h1>Monitor Ikokonut</h1>
@@ -32,11 +33,26 @@
   </div>
 
   <script>
-    // Ganti dengan URL Firebase yang sama dengan di index.html kasir
-    const FIREBASE_URL = "https://ikokonut-default-rtdb.asia-southeast1.firebasedatabase.app";
+    // @ts-nocheck
+    const DB_URL = "https://ikokonut-default-rtdb.asia-southeast1.firebasedatabase.app";
+    let sumber = null;
+
+    function tampilStatus(teks) {
+      document.getElementById("status").textContent = teks;
+    }
 
     async function tampil() {
-      const res = await fetch(FIREBASE_URL + "/transaksi.json");
+      const token = await getIdToken();
+      if (!token) {
+        tampilStatus("Belum login. Masukkan email dan password di layar.");
+        return;
+      }
+
+      const res = await fetch(DB_URL + "/transaksi.json?auth=" + token);
+      if (!res.ok) {
+        tampilStatus("Data tidak bisa diambil. Periksa login atau koneksi.");
+        return;
+      }
       const data = (await res.json()) || {};
       const semua = Object.values(data);
 
@@ -70,21 +86,31 @@
       document.getElementById("daftar").innerHTML = terbaruHtml || "<p>Belum ada transaksi.</p>";
     }
 
-    // Mendengarkan perubahan data secara langsung dari Firebase
-    function mulaiRealtime() {
-      const sumber = new EventSource(FIREBASE_URL + "/transaksi.json");
+    // Mendengarkan perubahan data. Jika putus, koneksi dibuka ulang.
+    async function mulaiRealtime() {
+      const token = await getIdToken();
+      if (!token) {
+        setTimeout(mulaiRealtime, 2000);
+        return;
+      }
+
+      if (sumber) sumber.close();
+      sumber = new EventSource(DB_URL + "/transaksi.json?auth=" + token);
 
       sumber.onopen = function () {
-        document.getElementById("status").textContent = "Terhubung (real-time)";
+        tampilStatus("Terhubung (real-time)");
       };
       sumber.onerror = function () {
-        document.getElementById("status").textContent = "Koneksi terputus, mencoba lagi...";
+        tampilStatus("Koneksi terputus, mencoba lagi...");
+        sumber.close();
+        setTimeout(mulaiRealtime, 5000);
       };
       sumber.addEventListener("put", tampil);
       sumber.addEventListener("patch", tampil);
+
+      tampil();
     }
 
-    tampil();
     mulaiRealtime();
   </script>
 </body>
