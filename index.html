@@ -8,16 +8,35 @@
     body { font-family: Arial, sans-serif; background: #f4fbf4; margin: 0; padding: 16px; }
     h1 { color: #2e7d32; text-align: center; margin-bottom: 0; }
     .status { text-align: center; font-size: 13px; color: #666; }
+    .kasir { text-align: center; font-size: 14px; color: #2e7d32; }
     .kartu { background: white; border-radius: 8px; padding: 12px; margin: 10px 0; }
     .besar { font-size: 22px; font-weight: bold; color: #2e7d32; }
     .item { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #eee; }
     .transaksi { padding: 8px 0; border-bottom: 1px solid #eee; font-size: 14px; }
+    .btn { padding: 6px 10px; font-size: 13px; background: #1e88e5; color: white; border: none; border-radius: 6px; }
+    .overlay {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.6); display: none;
+      align-items: center; justify-content: center; z-index: 999;
+    }
+    .kotak { background: white; border-radius: 12px; padding: 20px; width: 85%; max-width: 320px; text-align: center; }
+    .kotak input {
+      width: 100%; padding: 10px; font-size: 16px; box-sizing: border-box;
+      margin: 8px 0; text-transform: uppercase;
+    }
+    .kotak button {
+      width: 100%; padding: 12px; font-size: 16px; background: #1e88e5;
+      color: white; border: none; border-radius: 8px;
+    }
   </style>
   <script src="auth.js"></script>
 </head>
 <body>
   <h1>Monitor Ikokonut</h1>
   <p class="status" id="status">Menghubungkan...</p>
+  <p class="kasir">Kasir: <b id="kode-tampil">-</b>
+    <button class="btn" onclick="bukaGantiKode()">Ganti kode</button>
+  </p>
 
   <div class="kartu">Transaksi hari ini: <span class="besar" id="jumlah">0</span></div>
   <div class="kartu">Total penjualan hari ini: Rp <span class="besar" id="total">0</span></div>
@@ -32,23 +51,42 @@
     <div id="daftar"></div>
   </div>
 
+  <div class="overlay" id="kode-overlay">
+    <div class="kotak">
+      <h3 style="color:#2e7d32;margin-top:0;">Kode kasir</h3>
+      <p style="font-size:13px;color:#555;">Masukkan kode perangkat yang tampil di banner kasir. Contoh: IPQ0-VW6T</p>
+      <input id="kode-input" type="text" placeholder="XXXX-XXXX" autocapitalize="characters">
+      <p id="kode-pesan" style="color:#e53935;font-size:14px;min-height:20px;"></p>
+      <button onclick="simpanKode()">Simpan</button>
+    </div>
+  </div>
+
   <script>
     // @ts-nocheck
     const DB_URL = "https://ikokonut-default-rtdb.asia-southeast1.firebasedatabase.app";
+    const KUNCI_KODE = "ikokonut_kasir_kode";
     let sumber = null;
+
+    function kodeKasir() {
+      return localStorage.getItem(KUNCI_KODE) || "";
+    }
 
     function tampilStatus(teks) {
       document.getElementById("status").textContent = teks;
     }
 
+    // Hanya mengambil transaksi dari kasir dengan kode yang dipilih
+    function urlTransaksi(token) {
+      return DB_URL + "/transaksi.json?auth=" + token +
+        "&orderBy=" + encodeURIComponent('"deviceId"') +
+        "&equalTo=" + encodeURIComponent('"' + kodeKasir() + '"');
+    }
+
     async function tampil() {
       const token = await getIdToken();
-      if (!token) {
-        tampilStatus("Belum login. Masukkan email dan password di layar.");
-        return;
-      }
+      if (!token || !kodeKasir()) return;
 
-      const res = await fetch(DB_URL + "/transaksi.json?auth=" + token);
+      const res = await fetch(urlTransaksi(token));
       if (!res.ok) {
         tampilStatus("Data tidak bisa diambil. Periksa login atau koneksi.");
         return;
@@ -83,19 +121,24 @@
         terbaruHtml += '<div class="transaksi">' + t.tanggal + " " + t.waktu + "<br>" + daftarItem +
           "<br><b>Rp " + t.total + "</b></div>";
       });
-      document.getElementById("daftar").innerHTML = terbaruHtml || "<p>Belum ada transaksi.</p>";
+      document.getElementById("daftar").innerHTML = terbaruHtml || "<p>Belum ada transaksi dari kasir ini.</p>";
     }
 
-    // Mendengarkan perubahan data. Jika putus, koneksi dibuka ulang.
     async function mulaiRealtime() {
       const token = await getIdToken();
       if (!token) {
         setTimeout(mulaiRealtime, 2000);
         return;
       }
+      if (!kodeKasir()) {
+        bukaGantiKode();
+        return;
+      }
+
+      document.getElementById("kode-tampil").textContent = kodeKasir();
 
       if (sumber) sumber.close();
-      sumber = new EventSource(DB_URL + "/transaksi.json?auth=" + token);
+      sumber = new EventSource(urlTransaksi(token));
 
       sumber.onopen = function () {
         tampilStatus("Terhubung (real-time)");
@@ -109,6 +152,23 @@
       sumber.addEventListener("patch", tampil);
 
       tampil();
+    }
+
+    function bukaGantiKode() {
+      document.getElementById("kode-input").value = kodeKasir();
+      document.getElementById("kode-pesan").textContent = "";
+      document.getElementById("kode-overlay").style.display = "flex";
+    }
+
+    function simpanKode() {
+      const kode = document.getElementById("kode-input").value.trim().toUpperCase();
+      if (!kode) {
+        document.getElementById("kode-pesan").textContent = "Kode wajib diisi.";
+        return;
+      }
+      localStorage.setItem(KUNCI_KODE, kode);
+      document.getElementById("kode-overlay").style.display = "none";
+      mulaiRealtime();
     }
 
     mulaiRealtime();
