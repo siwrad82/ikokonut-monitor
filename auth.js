@@ -1,4 +1,4 @@
-// auth.js - login dengan username dan kode perangkat
+// auth.js - login dengan username, kode perangkat, dan tombol lihat password
 (function () {
   var API_KEY = "AIzaSyDdlkUtFGSzlTtpk6LHK4kk0624Rh4lkHQ";
   var DB_URL = "https://ikokonut-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -9,7 +9,6 @@
   var idToken = null;
   var idTokenBerakhir = 0;
 
-  // Kode unik per HP, dibuat sekali lalu disimpan di HP
   function getDeviceId() {
     var id = localStorage.getItem(KUNCI_PERANGKAT);
     if (!id) {
@@ -68,24 +67,45 @@
     return segarkanToken();
   }
 
+  var IKON_MATA =
+    '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/>' +
+      '<circle cx="12" cy="12" r="3"/>' +
+    '</svg>';
+
   function buatFormLogin() {
     var kotak = document.createElement("div");
     kotak.id = "login-cloud";
     kotak.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:999;";
     kotak.innerHTML =
       '<div style="background:white;border-radius:12px;padding:20px;width:85%;max-width:320px;font-family:Arial,sans-serif;text-align:center;">' +
-        '<h3 style="color:#2e7d32;margin-top:0;">Login</h3>' +
+        '<h3 style="color:#1565c0;margin-top:0;">Login</h3>' +
         '<p style="font-size:13px;color:#555;">Masukkan username dan password. Cukup sekali di HP ini.</p>' +
         '<input id="lc-email" type="text" placeholder="Username" autocapitalize="none" style="width:100%;padding:10px;margin:6px 0;box-sizing:border-box;font-size:15px;">' +
-        '<input id="lc-password" type="password" placeholder="Password" style="width:100%;padding:10px;margin:6px 0;box-sizing:border-box;font-size:15px;">' +
+        '<div style="position:relative;">' +
+          '<input id="lc-password" type="password" placeholder="Password" style="width:100%;padding:10px 46px 10px 10px;margin:6px 0;box-sizing:border-box;font-size:15px;">' +
+          '<button type="button" id="lc-mata" title="Lihat password" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;padding:6px;cursor:pointer;color:#777;">' +
+            IKON_MATA +
+          '</button>' +
+        '</div>' +
         '<button id="lc-tombol" style="width:100%;padding:12px;font-size:16px;background:#1e88e5;color:white;border:none;border-radius:8px;">Masuk</button>' +
         '<p id="lc-pesan" style="color:#e53935;font-size:14px;min-height:20px;"></p>' +
       '</div>';
     document.body.appendChild(kotak);
 
-    document.getElementById("lc-tombol").onclick = async function () {
+    var inputPassword = document.getElementById("lc-password");
+    var tombolMata = document.getElementById("lc-mata");
+
+    tombolMata.onclick = function () {
+      var terlihat = inputPassword.type === "text";
+      inputPassword.type = terlihat ? "password" : "text";
+      tombolMata.style.color = terlihat ? "#777" : "#1e88e5";
+      inputPassword.focus();
+    };
+
+    async function prosesLoginForm() {
       var username = document.getElementById("lc-email").value;
-      var password = document.getElementById("lc-password").value;
+      var password = inputPassword.value;
       var pesan = document.getElementById("lc-pesan");
       if (!username.trim() || !password) {
         pesan.textContent = "Username dan password wajib diisi.";
@@ -98,7 +118,13 @@
       } catch (e) {
         pesan.textContent = "Gagal login: " + e.message;
       }
-    };
+    }
+
+    document.getElementById("lc-tombol").onclick = prosesLoginForm;
+
+    inputPassword.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") prosesLoginForm();
+    });
   }
 
   document.addEventListener("DOMContentLoaded", function () {
@@ -110,17 +136,4 @@
   window.getIdToken = getIdToken;
   window.getDeviceId = getDeviceId;
   window.sudahLogin = sudahLogin;
-
-  // Mengirim satu transaksi ke cloud, dengan token login dan kode perangkat
-  window.kirimKeFirebase = async function (transaksi) {
-    try {
-      var token = await getIdToken();
-      if (!token) return;
-      transaksi.deviceId = getDeviceId();
-      await fetch(DB_URL + "/transaksi.json?auth=" + token, {
-        method: "POST",
-        body: JSON.stringify(transaksi)
-      });
-    } catch (e) {}
-  };
 })();
