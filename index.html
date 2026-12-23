@@ -63,7 +63,7 @@
 
   <script>
     // @ts-nocheck
-    const DB_URL = "https://ikokonut-default-rtdb.asia-southeast1.firebasedatabase.app";
+        let DB_URL = "";
     const KUNCI_KODE = "ikokonut_kasir_kode";
     let sumber = null;
 
@@ -125,6 +125,7 @@
     }
 
     async function mulaiRealtime() {
+           DB_URL = getDbUrl();
       const token = await getIdToken();
       if (!token) {
         setTimeout(mulaiRealtime, 2000);
