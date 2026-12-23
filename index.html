@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Monitor Ikokonut</title>
+  <title>Monitor Siwrad</title>
   <style>
     body { font-family: Arial, sans-serif; background: #f4fbf4; margin: 0; padding: 16px; }
-    h1 { color: #2e7d32; text-align: center; margin-bottom: 0; }
+    h1 { color: #1565c0; text-align: center; margin-bottom: 0; }
     .status { text-align: center; font-size: 13px; color: #666; }
-    .kasir { text-align: center; font-size: 14px; color: #2e7d32; }
+    .kasir { text-align: center; font-size: 14px; color: #1565c0; }
     .kartu { background: white; border-radius: 8px; padding: 12px; margin: 10px 0; }
-    .besar { font-size: 22px; font-weight: bold; color: #2e7d32; }
+    .besar { font-size: 22px; font-weight: bold; color: #1565c0; }
     .item { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #eee; }
     .transaksi { padding: 8px 0; border-bottom: 1px solid #eee; font-size: 14px; }
     .btn { padding: 6px 10px; font-size: 13px; background: #1e88e5; color: white; border: none; border-radius: 6px; }
@@ -32,7 +32,7 @@
   <script src="auth.js"></script>
 </head>
 <body>
-  <h1>Monitor Ikokonut</h1>
+  <h1>Monitor Siwrad</h1>
   <p class="status" id="status">Menghubungkan...</p>
   <p class="kasir">Kasir: <b id="kode-tampil">-</b>
     <button class="btn" onclick="bukaGantiKode()">Ganti kode</button>
@@ -53,7 +53,7 @@
 
   <div class="overlay" id="kode-overlay">
     <div class="kotak">
-      <h3 style="color:#2e7d32;margin-top:0;">Kode kasir</h3>
+      <h3 style="color:#1565c0;margin-top:0;">Kode kasir</h3>
       <p style="font-size:13px;color:#555;">Masukkan kode perangkat yang tampil di banner kasir. Contoh: IPQ0-VW6T</p>
       <input id="kode-input" type="text" placeholder="XXXX-XXXX" autocapitalize="characters">
       <p id="kode-pesan" style="color:#e53935;font-size:14px;min-height:20px;"></p>
